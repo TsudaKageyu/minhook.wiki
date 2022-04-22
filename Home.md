@@ -14,8 +14,8 @@ Look at the sample code below. That's all. It hooks the MessageBoxW() function a
 
 The NuGet Package is now available for those who are familiar with NuGet.
 
-
-    #include <Windows.h>
+```cpp
+    =#include <Windows.h>
     #include "MinHook.h"
     
     #if defined _M_X64
@@ -83,9 +83,11 @@ The NuGet Package is now available for those who are familiar with NuGet.
     
         return 0;
     }
+```
 
 If you are a C++ user, you can write a small wrapper for MH_CreateHook() and MH_CreateHookApi(). It allows you to remove annoying reinterpret_casts like this:
 
+```cpp
     template <typename T>
     inline MH_STATUS MH_CreateHookEx(LPVOID pTarget, LPVOID pDetour, T** ppOriginal)
     {
@@ -107,6 +109,7 @@ If you are a C++ user, you can write a small wrapper for MH_CreateHook() and MH_
     {
         return 1;
     }
+```
 
 # How It Works
 
@@ -118,6 +121,7 @@ In the x64/x86 instruction set, there are some forms of the JMP instruction. I d
 
 In x86 mode, 32bit relative JMP covers the whole address space. Because the overflowed bits are just ignored in the relative address arithmetic, in x86 mode, the function addresses don't matter.
 
+```asm
     ; x86 mode (assumed that the target function is at 0x40000000)
     
     ; 32bit relative JMPs of 5 bytes cover whole address space
@@ -131,9 +135,11 @@ In x86 mode, 32bit relative JMP covers the whole address space. Because the over
     ; 16bit JMPs of 4 bytes cover -32764 ~ +32771 bytes
     0x40000000:  66E9 0080        JMP 0x3FFF8004 (EIP-0x8000)
     0x40000000:  66E9 FF7F        JMP 0x40008003 (EIP+0x7FFF)
+```
 
 But, in x64 mode, it's a problem. It only covers the very narrow range in comparison with the whole address space. So I introduced a new function called 'Relay Function' which just has a 64 bit jump to the detour function and is placed near the target function. Fortunately, the VirtualAlloc() API function can accept the address to allocate, and it's an easy job to look for unallocated regions near the target function.
 
+```asm
     ; x64 mode (assumed that the target function is at 0x140000000)
     
     ; 32bit relative JMPs of 5 bytes cover about -2GB ~ +2GB
@@ -146,6 +152,7 @@ But, in x64 mode, it's a problem. It only covers the very narrow range in compar
     ; Relay function (Jump to the Detour Function)
     0x140080000: FF25 FAFF0000    JMP [0x140090000 (RIP+0xFFFA)]
     0x140090000: xxxxxxxxxxxxxxxx ; 64bit address of the Detour Function
+```
 
 ## Building the Trampoline Function
 
@@ -153,6 +160,7 @@ The target function is overwritten to detour. And, how do we call the original t
 
 We should disassemble the original function to know the instructions boundary and the instructions to be copied. I adopted Vyacheslav Patkov's Hacker Disassembler Engine (HDE) as a disassembler. It's small, light-weight and suitable for my purpose. I disassembled thousands of API functions on Windows XP, Vista, and 7 for examination purposes, and built the trampoline function for them.
 
+```asm
     ; Original "USER32.dll!MessageBoxW" in x64 mode
     0x770E11E4: 4883EC 38         SUB RSP, 0x38
     0x770E11E8: 4533DB            XOR R11D, R11D
@@ -172,9 +180,11 @@ We should disassemble the original function to know the instructions boundary an
     0x0014BE12: 55                PUSH EBP
     0x0014BE13: 8BEC              MOV EBP, ESP
     0x0014BE15: E9 BA407376       JMP 0x7687FED4
+```
 
 What if the original function contains the branch instructions? Of course, they should be modified to point to the same address as the original.
 
+```asm
     ; Original "kernel32.dll!IsProcessorFeaturePresent" in x64 mode
     0x771BD130: 83F9 03           CMP ECX, 0x3
     0x771BD133: 7414              JE 0x771BD149
@@ -204,9 +214,11 @@ What if the original function contains the branch instructions? Of course, they 
     0x0014585C: 33C0              XOR EAX, EAX
     0x0014585E: 40                INC EAX
     0x0014585F: C3                RET 
+```
 
 The RIP relative addressing mode is also a problem in the x64 mode. Their relative addresses should be modified to point to the same addresses.
 
+```asm
     ; Original "kernel32.dll!GetConsoleInputWaitHandle" in x64 mode
     0x771B27F0: 488B05 11790C00   MOV RAX, [0x7727A108 (RIP+0xC7911)]
     ; Trampoline
@@ -224,6 +236,7 @@ The RIP relative addressing mode is also a problem in the x64 mode. Their relati
     0x77064A8B: FF25 CFE8FEFF     JMP QWORD NEAR [0x77053360 (RIP-0x11731)]
     ; Address Table
     0x77053360: 47020E7700000000 ; Address of the Target Function +11 (for resuming)
+```
 
 # Conclusion
 
