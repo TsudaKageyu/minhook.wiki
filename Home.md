@@ -1,9 +1,5 @@
 See also [CodeProject project page](http://www.codeproject.com/Articles/44326/MinHook-The-Minimalistic-x-x-API-Hooking-Libra).
 
-
-[Download Source (v1.3.3)](http://goo-gl.me/Hnv4R)
-
-[MinHook - The Minimalistic x86/x64 API Hooking Library](http://goo-gl.me/Hnv4R)
 # Background
 
 As you who are interested in Windows API hooking know, there is an excellent library for it by Microsoft Research named Detours. It's really useful, but its free edition (called 'Express') doesn't support the x64 environment. Though its commercial edition (called 'Professional') supports x64, it's too expensive for me to afford. It costs around US$10,000!
